@@ -56,7 +56,8 @@ For `POST /api/v1/system/update/upload`, a rejected installer response may inclu
 `-`. For example, `current_slot_not_confirmed` identifies the installer check
 that refused the package; the field is omitted when the helper emits no `ERROR:`
 token. `manifest_update_channel_mismatch` also receives a channel-specific human
-message.
+message, and `generation_not_assembled` receives a message explaining that the
+manual package needs feature payloads the device has not downloaded yet.
 
 ### Device telemetry
 
