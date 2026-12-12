@@ -1400,6 +1400,18 @@ int main(void)
     require_condition(indicator_only(&ctx),
                       "the ring must return to the idle base after listening");
 
+    reset(&ctx);
+    fire(&ctx, "{\"v\":1,\"id\":1,\"cmd\":\"sunrise\",\"args\":{\"action\":\"start\",\"seconds\":600}}");
+    fire(&ctx, "{\"v\":1,\"id\":1,\"cmd\":\"pattern\",\"args\":{\"name\":\"solid\",\"owner\":\"dnd\",\"repeats\":0,\"r\":120,\"g\":0,\"b\":0,\"brightness\":60}}");
+    require_condition(ctx.sunrise_active && ctx.pattern_active, "DND over sunrise");
+    fire(&ctx, "{\"v\":1,\"id\":1,\"cmd\":\"meter\",\"args\":{\"owner\":\"buttons\",\"value\":40,\"r\":255,\"g\":255,\"b\":255,\"brightness\":60}}");
+    update_animation(&ctx, ctx.meter_expires - 0.1);
+    require_condition(pixel_energy(ctx.rendered_pixels[0]) > pixel_energy(ctx.rendered_pixels[9]),
+                      "button meter must remain visible over DND");
+    update_animation(&ctx, ctx.meter_expires + 0.1);
+    require_condition(ctx.sunrise_active && !ctx.meter_active && ctx.pattern_active &&
+                      !strcmp(ctx.pattern_owner, "dnd") && ctx.rendered_pixels[9].r &&
+                      !ctx.rendered_pixels[0].g, "meter expiry restores DND over sunrise");
     puts("LED daemon core: ok");
     return 0;
 }
