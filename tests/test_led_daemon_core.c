@@ -1050,6 +1050,29 @@ int main(void)
     require_condition(response_ok() && !ctx.idle_base_asleep && max_channel(&ctx) > 0U,
                       "changing an LED setting is activity and relights the ring");
 
+    /* An alarm must not evict DND from beneath an active wake cue. */
+    reset(&ctx);
+    {
+        struct colour c = {0, 96, 255, 60};
+        start_pattern(&ctx, PATTERN_SOLID, &c, 0, "dnd", 1.0);
+        start_pattern(&ctx, PATTERN_PULSE, &c, 0, "wakeword", 2.0);
+        start_pattern(&ctx, PATTERN_FLASH, &c, 2, "alarm", 3.0);
+        update_pattern(&ctx, 10.0);
+        require_condition(!strcmp(ctx.pattern_owner, "wakeword"), "wake cue retained");
+        stop_pattern(&ctx, "wakeword", 11.0);
+        require_condition(ctx.pattern_active && !strcmp(ctx.pattern_owner, "dnd"),
+                          "DND survives alarm overlapping wake cue");
+        start_pattern(&ctx, PATTERN_FLASH, &c, 2, "alarm", 12.0);
+        require_condition(!strcmp(ctx.pattern_owner, "alarm"), "alarm flashes over DND alone");
+        update_pattern(&ctx, 20.0);
+        require_condition(!strcmp(ctx.pattern_owner, "dnd"), "alarm expiry restores DND");
+        start_pattern(&ctx, PATTERN_FLASH, &c, 2, "alarm", 21.0);
+        start_pattern(&ctx, PATTERN_PULSE, &c, 0, "wakeword", 21.1);
+        require_condition(!strcmp(ctx.pattern_owner, "wakeword"), "wake interrupts alarm");
+        stop_pattern(&ctx, "wakeword", 22.0);
+        require_condition(!strcmp(ctx.pattern_owner, "dnd"), "interrupted alarm keeps DND");
+    }
+
     /* Every kind of real activity wakes a sleeping base. */
     {
         static const char *const wakers[] = {

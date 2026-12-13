@@ -661,7 +661,8 @@ audible effect needs a LibreEcho-Platform audio engine that reads the schema 2
 
 #### POST /api/v1/audio/test
 
-Play test tone.
+Play a test tone. This is an explicit playback request and can be audible
+while Do Not Disturb is on. It does not turn off Do Not Disturb.
 
 **Response:**
 ```json
