@@ -1601,6 +1601,14 @@ unavailable.
 
 #### PUT /api/v1/network
 
+The `rest` entry in `GET /api/v1/integrations` mirrors `api_lan_effective`
+(`enabled`) and `api_lan_forced` (`forced`). The default arguments in
+`init/libreecho-web.init` include `--allow-insecure-lan`; a different launcher
+or an explicit `ARGS` replacement may omit it. The override is not saved.
+To check for a lost preference across a restart, compare `api_lan` itself
+before and after, not the integration toggle. If only `forced` changes,
+compare the launch options and configuration file selected on each boot.
+
 `api_lan` is the persisted setting. `api_lan_effective` is the access state
 that is actually in force. `api_lan_forced` is true when the daemon was
 started with the development-only `--allow-insecure-lan` override, in which
