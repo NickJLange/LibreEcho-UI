@@ -234,13 +234,15 @@ private:
             {1, 1, static_cast<executorch::aten::SizesType>(kMelInputSamples)},
             kMelOutputFrames * kMelBins);
         /* The program returns power in dB.  melspectrogram.onnx then floors it
-         * at 80 dB below the loudest value of the whole window; doing that
-         * here keeps the program to delegated operators only. */
+         * at 80 dB below the loudest value of the retained frames; doing that
+         * here keeps the program to delegated operators only.  The first block
+         * retains only the last five frames, so the padding frames must not
+         * set the floor. */
+        mel += (kMelOutputFrames - frames) * kMelBins;
         float loudest = mel[0];
-        for (std::size_t i = 1; i < kMelOutputFrames * kMelBins; ++i)
+        for (std::size_t i = 1; i < frames * kMelBins; ++i)
             loudest = std::max(loudest, mel[i]);
         const float floor = loudest - 80.0f;
-        mel += (kMelOutputFrames - frames) * kMelBins;
         for (std::size_t i = 0; i < frames * kMelBins; ++i)
             mel_output_[i] = std::max(mel[i], floor) / 10.0f + 2.0f;
         AppendMel(mel_output_.data(), frames);
