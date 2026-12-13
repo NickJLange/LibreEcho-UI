@@ -13,7 +13,7 @@
  *   cc -D_POSIX_C_SOURCE=200809L -std=c99 -O2 -Wall -Wextra -Wpedantic -Werror \
  *      -Isrc -Isrc/adapter tests/test_voice_pipeline_outcomes.c \
  *      src/adapter/voice_pipeline.c src/adapter/voice_stream.c src/adapter/voice_ns.c \
- *      src/adapter/voice_listening_led.c src/adapter/listening_ring.c src/adapter/adapter_client.c \
+ *      src/adapter/voice_whisper.c src/adapter/adapter_client.c \
  *      src/adapter/adapter_server.c src/json.c src/log.c -lpthread -lm \
  */
 
@@ -28,9 +28,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+/* These worker tests must never contact real LED or audio services. */
+void le_voice_listening_feedback_set(int active) { (void)active; }
+void le_voice_listening_end_sound(void) {}
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -213,7 +218,33 @@ static int mock_server(char mode, const char *wake_path,
                          "\"max_seconds\":20}");
     if (stt < 0)
         return 1;
-    if (mode == 'f') {
+    if (mode == 'p') {
+        /* Stop reading through a burst larger than the socket send queue,
+           then require every frame from the detection point, in order. */
+        alarm(4);
+        for (frame = 10; frame < 350; ++frame) {
+            for (unsigned i = 0; i < 160; ++i)
+                speech[i] = (int16_t)(1200 + frame);
+            while (le_voice_stream_write_frame(audio, (uint64_t)frame * 160U,
+                                               speech, 160, 0) < 0) {
+                if (errno != EAGAIN && errno != EWOULDBLOCK)
+                    return 1;
+                millisleep(1);
+            }
+        }
+        millisleep(150);
+        for (frame = 4; frame < 350; ++frame) {
+            if (recv(stt, speech, sizeof(speech), MSG_WAITALL) != sizeof(speech))
+                return 1;
+            for (unsigned i = 0; i < 160; ++i)
+                if (speech[i] != (int16_t)(frame < 10 ? 1200 : 1200 + frame))
+                    return 1;
+        }
+        if (send_transcript(stt, "hello") < 0)
+            return 1;
+        close(stt);
+        millisleep(100);
+    } else if (mode == 'f') {
         /* The recogniser fails on its own while wake/audio stay connected. */
         close(stt);
         millisleep(1200);
@@ -265,6 +296,7 @@ int main(void)
             int expect_timeout;
             int expect_transcript;
         } cases[] = {
+            { 'p', NULL,   LE_VOICE_TURN_NONE, 0, 0, 1 },
             { 'o', NULL,   LE_VOICE_TURN_NONE, 0, 0, 1 },
             { 'f', NULL,   LE_VOICE_TURN_STT_FAILED, 0, 0, 0 },
             { 'e', NULL,   LE_VOICE_TURN_STT_FAILED, 0, 0, 0 },
