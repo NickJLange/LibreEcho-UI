@@ -3022,6 +3022,15 @@ static void start_pattern(struct daemon_context *ctx, int kind,
                           const struct colour *colour, unsigned int repeats,
                           const char *owner, double now)
 {
+    /* Only one owner can be saved. A periodic alarm flash yields to a
+       transient over DND in either arrival order; timerd retries next tick. */
+    if (ctx->pattern_active && !strcmp(ctx->pattern_previous_owner, "dnd") &&
+        owner && owner[0] && strcmp(ctx->pattern_owner, owner)) {
+        if (!strcmp(owner, "alarm"))
+            return;
+        if (!strcmp(ctx->pattern_owner, "alarm") && strcmp(owner, "mute"))
+            stop_pattern(ctx, "alarm", now);
+    }
     /* Mute is a persistent underlay, not another transient stack entry.
        Heartbeats update it without interrupting an action or pairing cue. */
     if (owner && !strcmp(owner, "mute")) {
