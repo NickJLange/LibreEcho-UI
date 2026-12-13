@@ -2069,9 +2069,13 @@ static void voice_outcome(void *context,
         &state->voice_history,
         state->turn_history_generation, &record);
     pthread_mutex_unlock(&state->metrics_mutex);
-    le_log_info("agentd: voice turn %s before transcript follow_up=%s",
+    le_log_info("agentd: voice turn %s before transcript follow_up=%s "
+                "audio_ms=%llu processing_ms=%llu total_ms=%llu",
                 le_voice_turn_status_name(outcome->status),
-                outcome->follow_up ? "true" : "false");
+                outcome->follow_up ? "true" : "false",
+                (unsigned long long)outcome->stt_audio_ms,
+                (unsigned long long)outcome->stt_processing_ms,
+                (unsigned long long)outcome->stt_total_ms);
 }
 
 static void voice_transcript(

@@ -526,7 +526,8 @@ static int handle_stop_line(struct le_voice_pipeline *pipeline,
 
 static int handle_stt_line(struct le_voice_pipeline *pipeline,
                            int stt_fd, const char *line,
-                           uint64_t detection_sample, int follow_up)
+                           uint64_t detection_sample, int follow_up,
+                           struct le_voice_pipeline_turn *timing)
 {
     struct le_voice_pipeline_turn turn;
     char text[TRANSCRIPT_MAX];
@@ -556,6 +557,7 @@ static int handle_stt_line(struct le_voice_pipeline *pipeline,
     turn.endpoint = strstr(line, "\"endpoint\":true") != NULL;
     turn.follow_up = follow_up;
     turn.whispered = classify_turn_whisper(pipeline, detection_sample);
+    *timing = turn;
     /* An empty final transcript is a recognition failure, not a turn. */
     if (!text[0])
         return -1;
@@ -805,9 +807,15 @@ static void *capture_worker(void *opaque)
                     close_recognition(pipeline, &stt_fd);
                 continue;
             }
+            struct le_voice_pipeline_turn timing = {0};
             result = handle_stt_line(
                 pipeline, stt_fd, line, detection_sample,
-                recognition_follow_up);
+                recognition_follow_up, &timing);
+            if (result != 0) {
+                recognition_audio_ms = timing.stt_audio_ms;
+                recognition_processing_ms = timing.stt_processing_ms;
+                recognition_total_ms = timing.stt_total_ms;
+            }
             if (result == 1) {
                 recognition_active = 0;   /* transcript dispatched */
             } else if (result == -1) {

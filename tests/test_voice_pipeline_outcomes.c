@@ -47,6 +47,7 @@ struct capture {
     pthread_mutex_t mutex;
     int transcripts;
     int outcomes;
+    uint64_t total_ms;
     char text[4096];
     int statuses[MAX_OUTCOMES];
     uint64_t detections[MAX_OUTCOMES];
@@ -74,6 +75,7 @@ static void on_outcome(void *context,
         capture->statuses[capture->outcomes] = outcome->status;
         capture->detections[capture->outcomes] = outcome->detection_sample;
     }
+    capture->total_ms = outcome->stt_total_ms;
     ++capture->outcomes;
     pthread_mutex_unlock(&capture->mutex);
 }
@@ -226,7 +228,7 @@ static int mock_server(char mode, const char *wake_path,
         close(stt);
     } else {
         millisleep(150);
-        if (send_transcript(stt, "hello") < 0)
+        if (send_transcript(stt, mode == 'e' ? "" : "hello") < 0)
             return 1;
         millisleep(100);
         close(stt);
@@ -265,6 +267,7 @@ int main(void)
         } cases[] = {
             { 'o', NULL,   LE_VOICE_TURN_NONE, 0, 0, 1 },
             { 'f', NULL,   LE_VOICE_TURN_STT_FAILED, 0, 0, 0 },
+            { 'e', NULL,   LE_VOICE_TURN_STT_FAILED, 0, 0, 0 },
             { 't', "300",  LE_VOICE_TURN_NONE, 0, 1, 0 },
             { 'c', "5000", LE_VOICE_TURN_NONE, 1, 0, 0 }
         };
@@ -331,6 +334,8 @@ int main(void)
                 if (capture.statuses[i] == LE_VOICE_TURN_TIMED_OUT)
                     saw_timeout = 1;
             }
+            if (cases[case_index].mode == 'e')
+                CHECK(capture.total_ms == 210);
             CHECK(capture.transcripts == cases[case_index].expect_transcript);
             if (cases[case_index].expect_failure_status != LE_VOICE_TURN_NONE)
                 CHECK(saw_failure);
